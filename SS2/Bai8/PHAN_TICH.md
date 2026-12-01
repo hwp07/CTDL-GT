@@ -1,51 +1,59 @@
-# PHAN_TICH.md
+# Phân tích lỗi: xem lịch sử đơn hàng theo trang
 
-## 1. Số trang
+## 1. Công thức số trang
 
-`7 // 3 = 2`, phép chia lấy phần nguyên làm thiếu trang cuối. Công thức làm tròn lên, chỉ dùng số nguyên:
+Với 7 đơn và 3 đơn mỗi trang, `7 // 3 = 2` (chia lấy phần nguyên làm tròn xuống nên bị thiếu mất trang cuối chứa `DH8001`).
 
-```python
-(n_orders + size - 1) // size
-```
-
-Với `size = 3`: 6 đơn → 2 trang; 7 đơn → 3 trang; 0 đơn → 0 trang.
-
-## 2. Sai vị trí bắt đầu
-
-Code cũ dùng `start = page * size`. Với trang 1, `start = 3`, trong khi đơn mới nhất ở vị trí `0` của `newest_first`. Công thức đúng với chỉ số trang bắt đầu từ 0 là `start = (page - 1) * size`.
-
-Trang 0 được lấy vì code không kiểm tra số trang hợp lệ; `start = 0` nên trả về 3 phần tử đầu của list đảo. Cần kiểm tra `page < 1` hoặc `page > total_pages(...)` trước khi lấy.
-
-## 3. Bộ nhớ do đảo list
-
-`orders[::-1]` tạo bản sao gồm 50.000 phần tử khi khách có 50.000 đơn. Bộ nhớ phụ của cách cũ là O(n).
-
-## 4. Cách lấy trang mà không đảo hay sao chép cả danh sách
-
-Với `page` hợp lệ, vị trí đơn mới nhất của trang trong `orders` là:
-
-```python
-end = n_orders - (page - 1) * size
-start = max(0, end - size)
-```
-
-Lấy các phần tử từ `end - 1` lùi về `start`, rồi append vào list kết quả.
-
-Ví dụ trang 2, 7 đơn, size 3: `end = 7 - 3 = 4`, `start = 1`. Đọc vị trí 3, 2, 1: `DH8004`, `DH8003`, `DH8002`.
-
-## 5. Big-O
-
-| Phiên bản | Thời gian | Bộ nhớ phụ |
+| Số đơn | n_orders // size | Số trang đúng |
 |---|---|---|
-| Trước sửa | O(n + size) (đảo toàn bộ list O(n), lấy lát cắt O(size)) | O(n + size), thực tế O(n) |
-| Sau sửa | O(size) | O(size) |
+| 6 | 2 | 2 |
+| 7 | 2 | 3 |
+| 0 | 0 | 0 |
 
-Với `size` cố định, phiên bản mới không cần duyệt hay sao chép toàn bộ n đơn.
+Công thức làm tròn lên (chỉ dùng phép tính số nguyên, với `size > 0` và `n_orders >= 0`):
+- `(n_orders + size - 1) // size`
+- Kiểm tra:
+  - 6 đơn: `(6 + 3 - 1) // 3 = 8 // 3 = 2`
+  - 7 đơn: `(7 + 3 - 1) // 3 = 9 // 3 = 3`
+  - 0 đơn: `(0 + 3 - 1) // 3 = 2 // 3 = 0`
 
-## 6. Kiểm thử
+## 2. start của trang 1 và công thức đúng
 
-- 6 đơn, size 3 → 2 trang.
-- 7 đơn, size 3 → 3 trang.
-- 0 đơn, size 3 → 0 trang.
-- Trang 2 của 7 đơn, size 3 → `['DH8004', 'DH8003', 'DH8002']`.
-- Trang 0 hoặc trang vượt tổng số trang → `[]`.
+- Với trang 1 (`page = 1`, `size = 3`), mã hiện tại tính `start = 1 * 3 = 3` nên đã bỏ qua 3 đơn đầu tiên của `newest_first` (`DH8007`, `DH8006`, `DH8005`).
+- Đơn mới nhất (`DH8007`) nằm ở vị trí `0` trong `newest_first`.
+- Vì `page` tính từ 1, trang 1 ứng với `0` đơn đã đi qua, nên công thức đúng là: `start = (page - 1) * size`.
+
+## 3. Vì sao trang 0 hiện đơn; điều kiện cần kiểm tra
+
+- Khi `page = 0`, mã cũ tính `start = 0 * 3 = 0`, nên `newest_first[0:3]` trả về 3 đơn mới nhất (`DH8007`, `DH8006`, `DH8005`). Nếu `page` âm, chỉ số âm trong Python lại đếm ngược từ cuối list.
+- Trước khi lấy đơn, cần kiểm tra điều kiện trang hợp lệ: `page >= 1` (và `size > 0`, `page <= total_pages(len(orders), size)`, hoặc chỉ số đơn mới nhất của trang `newest_idx >= 0`). Nếu không thỏa mãn thì trả về `[]`.
+
+## 4. Bộ nhớ phụ của orders[::-1]
+
+- Với khách có 50.000 đơn, lát cắt `orders[::-1]` tạo ra một list mới gồm toàn bộ **50.000** phần tử.
+- Bộ nhớ phụ của `get_page` hiện tại là **$O(n)$** (với $n$ là tổng số đơn).
+
+## 5. Vị trí đơn mới nhất của trang page; chạy tay trang 2
+
+- Danh sách `orders` có $n$ phần tử (chỉ số từ `0` đến `n - 1`, từ cũ đến mới).
+- Đơn mới nhất của trang `page` nằm ở vị trí: `newest_idx = n - 1 - (page - 1) * size`.
+- Từ vị trí này, đi lùi tối đa `size` phần tử (dừng ở `oldest_idx = max(0, newest_idx - size + 1)`).
+
+Chạy tay với trang 2 (`n = 7`, `size = 3`):
+- `newest_idx = 7 - 1 - (2 - 1) * 3 = 3`
+- `oldest_idx = max(0, 3 - 3 + 1) = 1`
+
+| Lượt | i | Đơn thêm vào kết quả |
+|---|---|---|
+| 1 | 3 | `DH8004` |
+| 2 | 2 | `DH8003` |
+| 3 | 1 | `DH8002` |
+
+Kết quả trả về: `['DH8004', 'DH8003', 'DH8002']`.
+
+## 6. Bảng độ phức tạp
+
+| | Thời gian | Bộ nhớ phụ |
+|---|---|---|
+| Trước khi sửa | $O(n)$ | $O(n)$ |
+| Sau khi sửa | $O(\text{size})$ | $O(\text{size})$ |
