@@ -1,5 +1,4 @@
 """Phần 1 (AI-0): lịch khám trong ngày có Hoàn tác và Làm lại."""
-from SS9.Bai5.kiem_tra import push
 from ctdl import LinkedStack
 
 
