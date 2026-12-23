@@ -1,0 +1,1 @@
+# Công cụ đo số phép so sánh\n\nCác tệp gồm `phong_do.py`, `test_phong_do.py` và `PHAN_TICH.md`.\n\nChạy chương trình: `python phong_do.py`\n\nChạy kiểm thử: `pytest -q`\n
